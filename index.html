@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ふたり家計簿</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #ccfbf1;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --radius: 16px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+
+    .sync-dot.online { background: #16a34a; }
+    .sync-dot.warn { background: #d97706; }
+
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 6px;
+    }
+
+    .month-btn {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .month-label {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .view-container {
+      flex: 1;
+      padding: 14px 14px 88px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, #0f766e 0%, #134e4a 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-label {
+      font-size: 12px;
+      opacity: 0.88;
+    }
+
+    .hero-amount {
+      font-size: 32px;
+      font-weight: 800;
+      margin: 4px 0 10px;
+      letter-spacing: -0.02em;
+    }
+
+    .hero-sub {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      opacity: 0.92;
+      flex-wrap: wrap;
+    }
+
+    .settlement-banner {
+      margin-top: 12px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .settlement-banner.even {
+      justify-content: center;
+      opacity: 0.9;
+    }
+
+    .settlement-amount {
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    .quick-actions-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .quick-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .quick-btn.primary-action {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .quick-icon {
+      font-size: 18px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .tx-list, .fixed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tx-item, .fixed-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .tx-item.is-personal {
+      opacity: 0.65;
+      background: #f1f5f9;
+    }
+
+    .fixed-item.disabled {
+      opacity: 0.55;
+    }
+
+    .tx-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .tx-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tx-title {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tx-meta {
+      display: flex;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      flex-wrap: wrap;
+    }
+
+    .tx-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .tx-amount {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .toggle-chip {
+      border: none;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+
+    .toggle-chip.shared {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .toggle-chip.personal {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .tx-del {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 4px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 6px;
+    }
+
+    .search-input {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .fixed-actions {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 6px;
+      cursor: pointer;
+    }
+
+    .mini-btn.danger {
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .badge-warn, .badge-muted {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    .badge-warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .badge-muted {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .report-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .report-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .report-num {
+      font-size: 18px;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    .payer-compare {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .payer-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border-radius: 10px;
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .export-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-primary, .btn-secondary, .btn-danger {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .btn-sm {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 12px;
+      border-radius: 10px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 20px 10px;
+    }
+
+    .empty-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .empty-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 4px 0 12px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      z-index: 20;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 4px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .nav-icon { font-size: 17px; }
+    .nav-label { font-size: 10px; font-weight: 700; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .form-group { margin-bottom: 10px; }
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .section-divider {
+      margin: 14px 0 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .receipt-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .receipt-preview-box {
+      position: relative;
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      background: var(--surface-2);
+      text-align: center;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    .scan-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 118, 110, 0.85);
+      color: #ffffff;
+      font-weight: 700;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scan-overlay.show { display: flex; }
+
+    .receipt-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .receipt-badge.ok { background: var(--primary-soft); color: var(--primary); }
+    .receipt-badge.err { background: var(--danger-soft); color: var(--danger); }
+
+    .err-msg {
+      display: none;
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    .err-msg.show { display: block; }
+
+    .confirm-box {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .gate-screen {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 80;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.success { background: #0f766e; }
+    .toast.error { background: #dc2626; }
+
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+  <div id="auth-gate" class="gate-screen" style="display:none;">
+    <div class="gate-card">
+      <div style="font-size:32px; margin-bottom:6px;">🔐</div>
+      <h1 style="margin:0 0 6px; font-size:20px;">ふたり家計簿（共有ロック）</h1>
+      <p id="gate-desc" style="margin:0 0 16px; font-size:13px; color:var(--muted);">
+        許可された2人のGoogleアカウントでログインしてください。
+      </p>
+      <div id="gate-actions" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span id="sync-dot" class="sync-dot" title="同期状態"></span>
+        <span>ふたり家計簿</span>
+      </div>
+
+      <div class="month-nav">
+        <button class="month-btn" onclick="changeMonth(-1)" aria-label="前月">‹</button>
+        <span id="month-label" class="month-label"></span>
+        <button class="month-btn" onclick="changeMonth(1)" aria-label="翌月">›</button>
+      </div>
+
+      <button class="icon-btn" onclick="openSettingsModal()" aria-label="設定">⚙</button>
+    </header>
+
+    <main id="view-container" class="view-container"></main>
+
+    <nav class="bottom-nav" aria-label="メインナビゲーション">
+      <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">ホーム</span>
+      </button>
+      <button class="nav-btn" data-tab="expenses" onclick="switchTab('expenses')">
+        <span class="nav-icon">🧾</span>
+        <span class="nav-label">明細</span>
+      </button>
+      <button class="nav-btn" data-tab="fixed" onclick="switchTab('fixed')">
+        <span class="nav-icon">📌</span>
+        <span class="nav-label">固定費</span>
+      </button>
+      <button class="nav-btn" data-tab="report" onclick="switchTab('report')">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">レポート</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop" onclick="handleBackdropClick(event)">
+    <div id="modal-content" class="modal-sheet"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden-input" onchange="handleCsvFile(event)">
+
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const STORAGE_KEY = 'futari_kakeibo_v2_data';
+    const FIREBASE_CONFIG_KEY = 'futari_kakeibo_firebase_config';
+    const GEMINI_KEY_STORAGE = 'futari_kakeibo_gemini_api_key';
+
+    const CATEGORIES = [
+      { id: '食費', icon: '🛒', color: '#0f766e' },
+      { id: '日用品', icon: '🧴', color: '#0284c7' },
+      { id: '外食', icon: '🍽', color: '#ea580c' },
+      { id: '光熱費', icon: '💡', color: '#eab308' },
+      { id: '住居費', icon: '🏠', color: '#4f46e5' },
+      { id: '交通費', icon: '🚃', color: '#0891b2' },
+      { id: '医療費', icon: '🏥', color: '#e11d48' },
+      { id: '娯楽', icon: '🎬', color: '#9333ea' },
+      { id: 'その他', icon: '📦', color: '#64748b' }
+    ];
+
+    const METHODS = ['PayPay', 'クレジットカード', '現金', '口座振替', 'その他'];
+
+    const now = new Date();
+    const TODAY_YM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const TODAY_YMD = `${TODAY_YM}-${String(now.getDate()).padStart(2, '0')}`;
+
+    function getDefaultData() {
+      return {
+        partners: { A: '夫', B: '妻' },
+        allowedEmails: ['', ''],
+        expenses: [],
+        fixedCosts: [
+          { id: 'fc_rent', title: '家賃', amount: 110000, category: '住居費', payer: 'A', method: '口座振替' },
+          { id: 'fc_elec', title: '電気代', amount: 8500, category: '光熱費', payer: 'B', method: '口座振替' },
+          { id: 'fc_net', title: 'インターネット', amount: 5200, category: '光熱費', payer: 'A', method: 'クレジットカード' }
+        ],
+        fixedOverrides: {}
+      };
+    }
+
+    function loadLocalData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultData();
+        const parsed = JSON.parse(raw);
+        return { ...getDefaultData(), ...parsed, partners: { ...getDefaultData().partners, ...(parsed.partners || {}) } };
+      } catch {
+        return getDefaultData();
+      }
+    }
+
+    const state = {
+      currentMonth: TODAY_YM,
+      activeTab: 'home',
+      listFilter: 'all',
+      searchQuery: '',
+      data: loadLocalData(),
+      user: null,
+      firebaseReady: false,
+      isAuthorized: true,
+      syncStatus: 'local'
+    };
+
+    let fbAuth = null;
+    let fbDb = null;
+    let unsubscribeDoc = null;
+    let suppressNextSnapshot = false;
+
+    function getSavedFirebaseConfig() {
+      try {
+        const raw = localStorage.getItem(FIREBASE_CONFIG_KEY);
+        if (!raw) return null;
+        const cfg = JSON.parse(raw);
+        if (cfg && cfg.apiKey && cfg.projectId && cfg.appId) return cfg;
+        return null;
+      } catch {
+        return null;
+      }
+    }
+
+    function getGeminiApiKey() {
+      return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+    }
+
+    function updateSyncIndicator() {
+      const dot = document.getElementById('sync-dot');
+      if (!dot) return;
+      dot.classList.remove('online', 'warn');
+      if (state.firebaseReady && state.isAuthorized && state.user) {
+        dot.classList.add('online');
+        dot.title = 'Firestoreリアルタイム同期中';
+      } else if (state.firebaseReady && !state.isAuthorized) {
+        dot.classList.add('warn');
+        dot.title = '未許可アカウント';
+      } else {
+        dot.title = '端末ローカル保存モード';
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      } catch {}
+
+      if (state.firebaseReady && state.isAuthorized && state.user && fbDb) {
+        suppressNextSnapshot = true;
+        const ref = doc(fbDb, 'shared_households', 'main_household');
+        setDoc(ref, {
+          ...state.data,
+          updatedAt: Date.now(),
+          updatedBy: state.user.email || ''
+        }, { merge: true }).catch(() => {
+          showToast('クラウド保存に失敗しました', 'error');
+        });
+      }
+    }
+
+    function checkAuthorizedEmail(email) {
+      const emails = (state.data.allowedEmails || [])
+        .map(e => (e || '').trim().toLowerCase())
+        .filter(Boolean);
+      if (emails.length === 0) return true;
+      return emails.includes((email || '').trim().toLowerCase());
+    }
+
+    function applyGateVisibility() {
+      const gate = document.getElementById('auth-gate');
+      const shell = document.getElementById('app-shell');
+      const desc = document.getElementById('gate-desc');
+      const actions = document.getElementById('gate-actions');
+
+      if (!state.firebaseReady) {
+        gate.style.display = 'none';
+        shell.style.display = 'flex';
+        updateSyncIndicator();
+        return;
+      }
+
+      if (!state.user) {
+        shell.style.display = 'none';
+        gate.style.display = 'flex';
+        desc.textContent = '2人でリアルタイム共有するにはGoogleログインが必要です。';
+        actions.innerHTML = `
+          <button class="btn-primary" onclick="signInWithGoogle()">Googleでログイン</button>
+          <button class="btn-secondary" onclick="openSettingsModal()">Firebase設定を確認</button>
+        `;
+        updateSyncIndicator();
+        return;
+      }
+
+      if (!state.isAuthorized) {
+        shell.style.display = 'none';
+        gate.style.display = 'flex';
+        desc.textContent = `「${state.user.email || ''}」はこの家計簿の共有メンバーに登録されていません。`;
+        actions.innerHTML = `
+          <button class="btn-danger" onclick="signOutGoogle()">ログアウト</button>
+        `;
+        updateSyncIndicator();
+        return;
+      }
+
+      gate.style.display = 'none';
+      shell.style.display = 'flex';
+      updateSyncIndicator();
+    }
+
+    async function initFirebase() {
+      const cfg = getSavedFirebaseConfig();
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+        unsubscribeDoc = null;
+      }
+
+      if (!cfg) {
+        state.firebaseReady = false;
+        state.user = null;
+        state.isAuthorized = true;
+        applyGateVisibility();
+        return;
+      }
+
+      try {
+        for (const app of getApps()) {
+          await deleteApp(app);
+        }
+        const app = initializeApp(cfg);
+        fbAuth = getAuth(app);
+        fbDb = getFirestore(app);
+        state.firebaseReady = true;
+
+        onAuthStateChanged(fbAuth, (user) => {
+          state.user = user;
+          if (unsubscribeDoc) {
+            unsubscribeDoc();
+            unsubscribeDoc = null;
+          }
+
+          if (!user) {
+            state.isAuthorized = false;
+            applyGateVisibility();
+            return;
+          }
+
+          const ref = doc(fbDb, 'shared_households', 'main_household');
+          unsubscribeDoc = onSnapshot(ref, (snap) => {
+            if (snap.exists()) {
+              const cloud = snap.data();
+              state.data = {
+                ...getDefaultData(),
+                ...cloud,
+                partners: { ...getDefaultData().partners, ...(cloud.partners || {}) }
+              };
+              state.isAuthorized = checkAuthorizedEmail(user.email);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+              if (!suppressNextSnapshot) {
+                render();
+              }
+              suppressNextSnapshot = false;
+            } else {
+              state.isAuthorized = checkAuthorizedEmail(user.email);
+              if (state.isAuthorized) {
+                setDoc(ref, { ...state.data, createdAt: Date.now() }, { merge: true }).catch(() => {});
+              }
+            }
+            applyGateVisibility();
+            render();
+          }, () => {
+            state.isAuthorized = false;
+            applyGateVisibility();
+          });
+        });
+      } catch {
+        state.firebaseReady = false;
+        applyGateVisibility();
+        showToast('Firebaseの初期化に失敗しました', 'error');
+      }
+    }
+
+    async function signInWithGoogle() {
+      if (!fbAuth) return;
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(fbAuth, provider);
+      } catch {
+        showToast('Googleログインに失敗しました', 'error');
+      }
+    }
+
+    async function signOutGoogle() {
+      if (!fbAuth) return;
+      try {
+        await signOut(fbAuth);
+        closeModal();
+      } catch {
+        showToast('ログアウトに失敗しました', 'error');
+      }
+    }
+
+    function formatYen(amount) {
+      const n = Math.round(Number(amount) || 0);
+      return '¥' + n.toLocaleString('ja-JP');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getCategoryInfo(categoryId) {
+      return CATEGORIES.find(c => c.id === categoryId) || CATEGORIES[CATEGORIES.length - 1];
+    }
+
+    function shiftMonth(ym, delta) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMonthLabel(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      return `${y}年${m}月`;
+    }
+
+    function getMonthFixedItems(ym) {
+      const overrides = state.data.fixedOverrides[ym] || {};
+      return state.data.fixedCosts.map(fc => {
+        const ov = overrides[fc.id] || {};
+        const disabled = Boolean(ov.disabled);
+        const amount = ov.amount !== undefined ? Number(ov.amount) : Number(fc.amount);
+        return {
+          ...fc,
+          amount,
+          disabled,
+          isOverridden: ov.amount !== undefined && Number(ov.amount) !== Number(fc.amount)
+        };
+      });
+    }
+
+    function calculateMonthSummary(ym) {
+      const monthExpenses = state.data.expenses.filter(e => (e.date || '').startsWith(ym));
+      const sharedExpenses = monthExpenses.filter(e => !e.isPersonal);
+      const personalExpenses = monthExpenses.filter(e => e.isPersonal);
+      const fixedItems = getMonthFixedItems(ym).filter(item => !item.disabled);
+
+      const sharedVariableTotal = sharedExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const fixedTotal = fixedItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const sharedTotal = sharedVariableTotal + fixedTotal;
+      const personalTotal = personalExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const perPerson = sharedTotal / 2;
+
+      const paidA = sharedExpenses.filter(e => e.payer === 'A').reduce((s, e) => s + Number(e.amount || 0), 0)
+        + fixedItems.filter(i => i.payer === 'A').reduce((s, i) => s + Number(i.amount || 0), 0);
+      const paidB = sharedExpenses.filter(e => e.payer === 'B').reduce((s, e) => s + Number(e.amount || 0), 0)
+        + fixedItems.filter(i => i.payer === 'B').reduce((s, i) => s + Number(i.amount || 0), 0);
+
+      const diffA = paidA - perPerson;
+      let settlement = null;
+      if (Math.round(diffA) > 0) settlement = { from: 'B', to: 'A', amount: Math.round(diffA) };
+      else if (Math.round(diffA) < 0) settlement = { from: 'A', to: 'B', amount: Math.round(Math.abs(diffA)) };
+
+      const categoryTotals = {};
+      sharedExpenses.forEach(e => { categoryTotals[e.category] = (categoryTotals[e.category] || 0) + Number(e.amount || 0); });
+      fixedItems.forEach(i => { categoryTotals[i.category] = (categoryTotals[i.category] || 0) + Number(i.amount || 0); });
+
+      return {
+        monthExpenses, sharedExpenses, personalExpenses, fixedItems,
+        sharedVariableTotal, fixedTotal, sharedTotal, personalTotal,
+        perPerson, paidA, paidB, settlement, categoryTotals
+      };
+    }
+
+    function render() {
+      document.getElementById('month-label').textContent = formatMonthLabel(state.currentMonth);
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+      });
+      const container = document.getElementById('view-container');
+      if (state.activeTab === 'home') container.innerHTML = renderHomeView();
+      else if (state.activeTab === 'expenses') container.innerHTML = renderExpensesView();
+      else if (state.activeTab === 'fixed') container.innerHTML = renderFixedView();
+      else if (state.activeTab === 'report') container.innerHTML = renderReportView();
+    }
+
+    function renderHomeView() {
+      const s = calculateMonthSummary(state.currentMonth);
+      const pA = state.data.partners.A;
+      const pB = state.data.partners.B;
+
+      let settlementHtml = '';
+      if (s.sharedTotal === 0) {
+        settlementHtml = `<div class="settlement-banner even">今月の共通支出はまだありません</div>`;
+      } else if (!s.settlement) {
+        settlementHtml = `<div class="settlement-banner even">2人の負担はぴったり均衡しています（精算不要）</div>`;
+      } else {
+        const fromName = s.settlement.from === 'A' ? pA : pB;
+        const toName = s.settlement.to === 'A' ? pA : pB;
+        settlementHtml = `
+          <div class="settlement-banner">
+            <span><strong>${escapeHtml(fromName)}</strong> → <strong>${escapeHtml(toName)}</strong> へ精算</span>
+            <span class="settlement-amount">${formatYen(s.settlement.amount)}</span>
+          </div>
+        `;
+      }
+
+      const recent = [...s.monthExpenses]
+        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt)
+        .slice(0, 5);
+
+      return `
+        <section class="hero-card">
+          <div class="hero-label">${formatMonthLabel(state.currentMonth)} 共通合計（割り勘対象）</div>
+          <div class="hero-amount">${formatYen(s.sharedTotal)}</div>
+          <div class="hero-sub">
+            <span>1人あたり: <strong>${formatYen(s.perPerson)}</strong></span>
+            <span>個人除外: <strong>${formatYen(s.personalTotal)}</strong></span>
+          </div>
+          ${settlementHtml}
+        </section>
+
+        <div class="quick-actions-3">
+          <button class="quick-btn primary-action" onclick="openReceiptModal()">
+            <span class="quick-icon">📷</span>
+            <span>レシート撮影</span>
+          </button>
+          <button class="quick-btn" onclick="openAddExpenseModal()">
+            <span class="quick-icon">＋</span>
+            <span>手入力</span>
+          </button>
+          <button class="quick-btn" onclick="triggerCsvUpload()">
+            <span class="quick-icon">📄</span>
+            <span>PayPay CSV</span>
+          </button>
+        </div>
+
+        <section class="stats-grid">
+          <div class="stat-card"><div class="stat-label">変動費（共通）</div><div class="stat-value">${formatYen(s.sharedVariableTotal)}</div></div>
+          <div class="stat-card"><div class="stat-label">固定費（今月）</div><div class="stat-value">${formatYen(s.fixedTotal)}</div></div>
+          <div class="stat-card"><div class="stat-label">${escapeHtml(pA)} 立替</div><div class="stat-value">${formatYen(s.paidA)}</div></div>
+          <div class="stat-card"><div class="stat-label">${escapeHtml(pB)} 立替</div><div class="stat-value">${formatYen(s.paidB)}</div></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">最近の明細</h2>
+            <button class="link-btn" onclick="switchTab('expenses')">すべて見る</button>
+          </div>
+          ${recent.length === 0 ? `
+            <div class="empty-state">
+              <div class="empty-title">明細がまだありません</div>
+              <div class="empty-desc">レシート撮影・手入力・PayPay CSVから追加できます。</div>
+              <button class="btn-secondary" onclick="loadSamplePayPayCsv()">サンプルPayPay CSVを読み込んで試す</button>
+            </div>
+          ` : `<div class="tx-list">${recent.map(renderExpenseItem).join('')}</div>`}
+        </section>
+      `;
+    }
+
+    function renderExpenseItem(exp) {
+      const cat = getCategoryInfo(exp.category);
+      const payerName = exp.payer === 'A' ? state.data.partners.A : state.data.partners.B;
+      return `
+        <div class="tx-item ${exp.isPersonal ? 'is-personal' : ''}">
+          <div class="tx-icon" style="background:${cat.color}20;">${cat.icon}</div>
+          <div class="tx-body">
+            <div class="tx-title">${escapeHtml(exp.title)}</div>
+            <div class="tx-meta">
+              <span>${escapeHtml(exp.date || '')}</span>
+              <span>${escapeHtml(exp.method || 'その他')}</span>
+              <span>${escapeHtml(payerName)}払</span>
+            </div>
+          </div>
+          <div class="tx-right">
+            <div class="tx-amount">${formatYen(exp.amount)}</div>
+            <button class="toggle-chip ${exp.isPersonal ? 'personal' : 'shared'}" onclick="togglePersonal('${exp.id}')">
+              ${exp.isPersonal ? '個人(除外)' : '共通'}
+            </button>
+          </div>
+          <button class="tx-del" onclick="deleteExpense('${exp.id}')" title="削除">🗑</button>
+        </div>
+      `;
+    }
+
+    function renderExpensesView() {
+      const s = calculateMonthSummary(state.currentMonth);
+      let list = s.monthExpenses;
+      if (state.listFilter === 'shared') list = list.filter(e => !e.isPersonal);
+      if (state.listFilter === 'personal') list = list.filter(e => e.isPersonal);
+      if (state.listFilter === 'paypay') list = list.filter(e => e.method === 'PayPay');
+      if (state.searchQuery.trim()) {
+        const q = state.searchQuery.trim().toLowerCase();
+        list = list.filter(e => (e.title || '').toLowerCase().includes(q) || (e.category || '').toLowerCase().includes(q));
+      }
+      list = [...list].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
+
+      return `
+        <div class="toolbar">
+          <input type="search" class="search-input" placeholder="店名・カテゴリで検索..." value="${escapeHtml(state.searchQuery)}" oninput="updateSearchQuery(this.value)">
+          <button class="btn-primary btn-sm" onclick="openReceiptModal()">📷</button>
+          <button class="btn-primary btn-sm" onclick="openAddExpenseModal()">＋</button>
+        </div>
+        <div class="filter-pills">
+          <button class="pill ${state.listFilter === 'all' ? 'active' : ''}" onclick="setListFilter('all')">すべて (${s.monthExpenses.length})</button>
+          <button class="pill ${state.listFilter === 'shared' ? 'active' : ''}" onclick="setListFilter('shared')">共通 (${s.sharedExpenses.length})</button>
+          <button class="pill ${state.listFilter === 'personal' ? 'active' : ''}" onclick="setListFilter('personal')">個人除外 (${s.personalExpenses.length})</button>
+          <button class="pill ${state.listFilter === 'paypay' ? 'active' : ''}" onclick="setListFilter('paypay')">PayPay</button>
+        </div>
+        <section class="card">
+          ${list.length === 0
+            ? `<div class="empty-state"><div class="empty-title">該当する明細がありません</div></div>`
+            : `<div class="tx-list">${list.map(renderExpenseItem).join('')}</div>`}
+        </section>
+      `;
+    }
+
+    function renderFixedView() {
+      const items = getMonthFixedItems(state.currentMonth);
+      const activeTotal = items.filter(i => !i.disabled).reduce((sum, i) => sum + i.amount, 0);
+      return `
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">${formatMonthLabel(state.currentMonth)}の固定費</h2>
+              <div class="card-sub">毎月自動で共通合計に含まれます（合計 ${formatYen(activeTotal)}）</div>
+            </div>
+            <button class="btn-primary btn-sm" onclick="openAddFixedModal()">＋ 追加</button>
+          </div>
+          <div class="fixed-list">
+            ${items.map(item => {
+              const cat = getCategoryInfo(item.category);
+              const payerName = item.payer === 'A' ? state.data.partners.A : state.data.partners.B;
+              return `
+                <div class="fixed-item ${item.disabled ? 'disabled' : ''}">
+                  <div class="tx-icon" style="background:${cat.color}20;">${cat.icon}</div>
+                  <div class="tx-body">
+                    <div class="tx-title">
+                      ${escapeHtml(item.title)}
+                      ${item.isOverridden ? '<span class="badge-warn">今月変更</span>' : ''}
+                      ${item.disabled ? '<span class="badge-muted">今月OFF</span>' : ''}
+                    </div>
+                    <div class="tx-meta"><span>${escapeHtml(payerName)}払</span><span>${escapeHtml(item.method)}</span></div>
+                  </div>
+                  <div class="tx-right">
+                    <div class="tx-amount">${formatYen(item.amount)}</div>
+                    <div class="fixed-actions">
+                      <button class="mini-btn" onclick="openOverrideFixedModal('${item.id}')">今月変更</button>
+                      <button class="mini-btn" onclick="toggleFixedMonth('${item.id}')">${item.disabled ? 'ON' : 'OFF'}</button>
+                      <button class="mini-btn danger" onclick="deleteFixedCost('${item.id}')">削除</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderReportView() {
+      const s = calculateMonthSummary(state.currentMonth);
+      const pA = state.data.partners.A;
+      const pB = state.data.partners.B;
+      const entries = Object.entries(s.categoryTotals).sort((a, b) => b[1] - a[1]);
+      const maxVal = entries.length ? entries[0][1] : 1;
+
+      return `
+        <section class="card">
+          <h2 class="card-title" style="margin-bottom:10px;">${formatMonthLabel(state.currentMonth)} レポート</h2>
+          <div class="report-summary-grid">
+            <div class="report-box"><div class="stat-label">共通合計</div><div class="report-num">${formatYen(s.sharedTotal)}</div></div>
+            <div class="report-box"><div class="stat-label">1人あたり（÷2）</div><div class="report-num">${formatYen(s.perPerson)}</div></div>
+          </div>
+          <div class="payer-compare">
+            <div class="payer-row"><span>${escapeHtml(pA)} の立替</span><strong>${formatYen(s.paidA)}</strong></div>
+            <div class="payer-row"><span>${escapeHtml(pB)} の立替</span><strong>${formatYen(s.paidB)}</strong></div>
+            <div class="payer-row"><span>個人支出（除外済）</span><strong>${formatYen(s.personalTotal)}</strong></div>
+          </div>
+        </section>
+        <section class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">カテゴリ別内訳（共通）</h3>
+          ${entries.length === 0 ? `<div class="empty-desc">集計対象のデータがありません。</div>` : `
+            <div class="bar-list">
+              ${entries.map(([catId, val]) => {
+                const info = getCategoryInfo(catId);
+                const pct = Math.max(4, Math.round((val / maxVal) * 100));
+                return `
+                  <div class="bar-row">
+                    <div class="bar-label"><span>${info.icon} ${escapeHtml(catId)}</span><strong>${formatYen(val)}</strong></div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${info.color};"></div></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+        <section class="card">
+          <div class="export-actions">
+            <button class="btn-primary" onclick="copyLineReport()">LINE用レポートをコピー</button>
+            <button class="btn-secondary" onclick="downloadMonthCsv()">今月の明細をCSV出力</button>
+          </div>
+        </section>
+      `;
+    }
+
+    function switchTab(tab) { state.activeTab = tab; render(); }
+    function changeMonth(delta) { state.currentMonth = shiftMonth(state.currentMonth, delta); render(); }
+    function setListFilter(filter) { state.listFilter = filter; render(); }
+    function updateSearchQuery(val) { state.searchQuery = val; render(); }
+
+    function togglePersonal(id) {
+      const t = state.data.expenses.find(e => e.id === id);
+      if (!t) return;
+      t.isPersonal = !t.isPersonal;
+      saveData(); render();
+      showToast(t.isPersonal ? '個人支出として除外しました' : '共通支出に戻しました');
+    }
+
+    function deleteExpense(id) {
+      state.data.expenses = state.data.expenses.filter(e => e.id !== id);
+      saveData(); render();
+      showToast('明細を削除しました');
+    }
+
+    function toggleFixedMonth(fixedId) {
+      const ym = state.currentMonth;
+      if (!state.data.fixedOverrides[ym]) state.data.fixedOverrides[ym] = {};
+      const cur = state.data.fixedOverrides[ym][fixedId] || {};
+      state.data.fixedOverrides[ym][fixedId] = { ...cur, disabled: !cur.disabled };
+      saveData(); render();
+      showToast('今月の固定費状態を更新しました');
+    }
+
+    function deleteFixedCost(fixedId) {
+      state.data.fixedCosts = state.data.fixedCosts.filter(f => f.id !== fixedId);
+      saveData(); render();
+      showToast('固定費から削除しました');
+    }
+
+    function openModal(html) {
+      document.getElementById('modal-content').innerHTML = html;
+      document.getElementById('modal-backdrop').classList.add('open');
+    }
+
+    function closeModal() {
+      stopCameraStream();
+      document.getElementById('modal-backdrop').classList.remove('open');
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    }
+
+    function openAddExpenseModal(prefill = {}) {
+      openModal(`
+        <div class="modal-header"><h3 class="modal-title">支出を追加</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <form onsubmit="submitExpenseForm(event)">
+          <div class="form-group"><label class="form-label">お店の名前・内容</label><input id="exp-title" type="text" required class="form-input" value="${escapeHtml(prefill.title || '')}"></div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">金額（円）</label><input id="exp-amount" type="number" required min="1" class="form-input" value="${escapeHtml(prefill.amount || '')}"></div>
+            <div class="form-group"><label class="form-label">日付</label><input id="exp-date" type="date" required class="form-input" value="${escapeHtml(prefill.date || TODAY_YMD)}"></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">カテゴリ</label><select id="exp-category" class="form-select">${CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.id}</option>`).join('')}</select></div>
+            <div class="form-group"><label class="form-label">支払い方法</label><select id="exp-method" class="form-select">${METHODS.map(m => `<option value="${m}">${m}</option>`).join('')}</select></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">立替えた人</label><select id="exp-payer" class="form-select"><option value="A">${escapeHtml(state.data.partners.A)}</option><option value="B">${escapeHtml(state.data.partners.B)}</option></select></div>
+            <div class="form-group"><label class="form-label">割り勘区分</label><select id="exp-personal" class="form-select"><option value="0">共通（2人で割る）</option><option value="1">個人（除外）</option></select></div>
+          </div>
+          <button type="submit" class="btn-primary">保存する</button>
+        </form>
+      `);
+    }
+
+    function submitExpenseForm(e) {
+      e.preventDefault();
+      const title = document.getElementById('exp-title').value.trim();
+      const amount = Math.round(Number(document.getElementById('exp-amount').value));
+      const date = document.getElementById('exp-date').value;
+      if (!title || !amount) return;
+      state.data.expenses.push({
+        id: 'exp_' + Date.now(),
+        title, amount, date,
+        category: document.getElementById('exp-category').value,
+        method: document.getElementById('exp-method').value,
+        payer: document.getElementById('exp-payer').value,
+        isPersonal: document.getElementById('exp-personal').value === '1',
+        createdAt: Date.now()
+      });
+      if (date && date.length >= 7) state.currentMonth = date.slice(0, 7);
+      saveData(); closeModal(); render();
+      showToast('支出を追加しました', 'success');
+    }
+
+    function openAddFixedModal() {
+      openModal(`
+        <div class="modal-header"><h3 class="modal-title">固定費を追加</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <form onsubmit="submitFixedForm(event)">
+          <div class="form-group"><label class="form-label">項目名</label><input id="fc-title" type="text" required class="form-input"></div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">毎月の金額（円）</label><input id="fc-amount" type="number" required min="1" class="form-input"></div>
+            <div class="form-group"><label class="form-label">カテゴリ</label><select id="fc-category" class="form-select">${CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.id}</option>`).join('')}</select></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">支払い担当</label><select id="fc-payer" class="form-select"><option value="A">${escapeHtml(state.data.partners.A)}</option><option value="B">${escapeHtml(state.data.partners.B)}</option></select></div>
+            <div class="form-group"><label class="form-label">支払い方法</label><select id="fc-method" class="form-select">${METHODS.map(m => `<option value="${m}">${m}</option>`).join('')}</select></div>
+          </div>
+          <button type="submit" class="btn-primary">固定費を登録</button>
+        </form>
+      `);
+    }
+
+    function submitFixedForm(e) {
+      e.preventDefault();
+      state.data.fixedCosts.push({
+        id: 'fc_' + Date.now(),
+        title: document.getElementById('fc-title').value.trim(),
+        amount: Math.round(Number(document.getElementById('fc-amount').value)),
+        category: document.getElementById('fc-category').value,
+        payer: document.getElementById('fc-payer').value,
+        method: document.getElementById('fc-method').value
+      });
+      saveData(); closeModal(); render();
+      showToast('固定費を追加しました', 'success');
+    }
+
+    function openOverrideFixedModal(fixedId) {
+      const item = getMonthFixedItems(state.currentMonth).find(i => i.id === fixedId);
+      if (!item) return;
+      openModal(`
+        <div class="modal-header"><h3 class="modal-title">${formatMonthLabel(state.currentMonth)}の金額変更</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <form onsubmit="submitOverrideFixedForm(event, '${fixedId}')">
+          <div class="form-group"><label class="form-label">項目：${escapeHtml(item.title)}</label><input id="ov-amount" type="number" required min="0" class="form-input" value="${item.amount}"></div>
+          <button type="submit" class="btn-primary">今月分として保存</button>
+        </form>
+      `);
+    }
+
+    function submitOverrideFixedForm(e, fixedId) {
+      e.preventDefault();
+      const ym = state.currentMonth;
+      if (!state.data.fixedOverrides[ym]) state.data.fixedOverrides[ym] = {};
+      state.data.fixedOverrides[ym][fixedId] = { amount: Math.round(Number(document.getElementById('ov-amount').value)), disabled: false };
+      saveData(); closeModal(); render();
+      showToast('今月の固定費を更新しました', 'success');
+    }
+
+    function openSettingsModal() {
+      const cfg = getSavedFirebaseConfig();
+      const geminiKey = getGeminiApiKey();
+      const e1 = state.data.allowedEmails?.[0] || '';
+      const e2 = state.data.allowedEmails?.[1] || '';
+
+      openModal(`
+        <div class="modal-header"><h3 class="modal-title">設定・共有管理</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <form onsubmit="submitSettingsForm(event)">
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">パートナーA</label><input id="set-pa" type="text" class="form-input" value="${escapeHtml(state.data.partners.A)}"></div>
+            <div class="form-group"><label class="form-label">パートナーB</label><input id="set-pb" type="text" class="form-input" value="${escapeHtml(state.data.partners.B)}"></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">許可Googleメール 1</label><input id="set-email1" type="email" class="form-input" value="${escapeHtml(e1)}" placeholder="partner1@gmail.com"></div>
+            <div class="form-group"><label class="form-label">許可Googleメール 2</label><input id="set-email2" type="email" class="form-input" value="${escapeHtml(e2)}" placeholder="partner2@gmail.com"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Gemini APIキー（この端末のみ保存）</label>
+            <input id="set-gemini-key" type="password" class="form-input" value="${escapeHtml(geminiKey)}" placeholder="AIza...">
+          </div>
+          <button type="submit" class="btn-primary">共有・表示設定を保存</button>
+        </form>
+
+        <div class="section-divider">Firebase リアルタイム共有設定（この端末のみ保存）</div>
+        <form onsubmit="submitFirebaseConfigForm(event)">
+          <div class="form-group">
+            <label class="form-label">firebaseConfig（JSON貼り付け）</label>
+            <textarea id="set-fb-json" rows="4" class="form-textarea" placeholder='{"apiKey":"...","projectId":"...","appId":"..."}'>${cfg ? escapeHtml(JSON.stringify(cfg, null, 2)) : ''}</textarea>
+          </div>
+          <div class="form-row-2">
+            <button type="submit" class="btn-primary">接続して反映</button>
+            <button type="button" class="btn-secondary" onclick="clearFirebaseConfig()">解除（ローカルへ）</button>
+          </div>
+        </form>
+
+        ${state.user ? `<div style="margin-top:10px;"><button type="button" class="btn-danger" onclick="signOutGoogle()">Googleログアウト（${escapeHtml(state.user.email || '')}）</button></div>` : ''}
+      `);
+    }
+
+    function submitSettingsForm(e) {
+      e.preventDefault();
+      state.data.partners.A = document.getElementById('set-pa').value.trim() || '夫';
+      state.data.partners.B = document.getElementById('set-pb').value.trim() || '妻';
+      state.data.allowedEmails = [
+        document.getElementById('set-email1').value.trim().toLowerCase(),
+        document.getElementById('set-email2').value.trim().toLowerCase()
+      ];
+      localStorage.setItem(GEMINI_KEY_STORAGE, document.getElementById('set-gemini-key').value.trim());
+      if (state.user) state.isAuthorized = checkAuthorizedEmail(state.user.email);
+      saveData();
+      applyGateVisibility();
+      closeModal();
+      render();
+      showToast('設定を保存しました', 'success');
+    }
+
+    function submitFirebaseConfigForm(e) {
+      e.preventDefault();
+      try {
+        const raw = document.getElementById('set-fb-json').value.trim();
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId || !parsed.appId) {
+          showToast('apiKey / projectId / appId が必要です', 'error');
+          return;
+        }
+        localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(parsed));
+        closeModal();
+        initFirebase();
+        showToast('Firebase設定を反映しました', 'success');
+      } catch {
+        showToast('JSONの形式が正しくありません', 'error');
+      }
+    }
+
+    function clearFirebaseConfig() {
+      localStorage.removeItem(FIREBASE_CONFIG_KEY);
+      closeModal();
+      initFirebase();
+      render();
+      showToast('ローカル保存モードに戻しました');
+    }
+
+    function triggerCsvUpload() {
+      document.getElementById('csv-file-input').value = '';
+      document.getElementById('csv-file-input').click();
+    }
+
+    function handleCsvFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        let text = '';
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(reader.result); }
+        catch { text = new TextDecoder('shift-jis').decode(reader.result); }
+        importPayPayCsvText(text);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function importPayPayCsvText(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim());
+      if (lines.length < 2) return showToast('CSVにデータがありません', 'error');
+      let added = 0;
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+        if (cols.length < 3) continue;
+        const amount = Math.abs(Number((cols[1] || '').replace(/[,¥円\s]/g, '')));
+        if (!amount) continue;
+        const title = cols[3] || cols[2] || 'PayPay支払い';
+        const m = (cols[0] || '').match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        const date = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : TODAY_YMD;
+        state.data.expenses.push({ id: 'pp_' + Date.now() + '_' + i, title, amount, date, category: 'その他', method: 'PayPay', payer: 'A', isPersonal: false, createdAt: Date.now() + i });
+        added++;
+      }
+      saveData(); render();
+      showToast(`PayPay CSV：${added}件追加しました`, 'success');
+    }
+
+    function loadSamplePayPayCsv() {
+      importPayPayCsvText([
+        '取引日,出金額（円）,入金額（円）,取引内容',
+        `${TODAY_YMD},1480,,イオンモール食品館`,
+        `${TODAY_YMD},620,,セブン-イレブン`,
+        `${TODAY_YMD},2350,,珈琲館・外食`
+      ].join('\n'));
+    }
+
+    let cameraStream = null;
+    let receiptBase64 = '';
+
+    function stopCameraStream() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+    }
+
+    function openReceiptModal() {
+      receiptBase64 = '';
+      openModal(`
+        <div class="modal-header"><h3 class="modal-title">レシート撮影・AI読み取り</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <div class="receipt-actions">
+          <button type="button" class="btn-primary" onclick="startCamera()">カメラを起動</button>
+          <button type="button" class="btn-secondary" onclick="document.getElementById('receipt-file-input').click()">写真を選択</button>
+          <input id="receipt-file-input" type="file" accept="image/*" class="hidden-input" onchange="handleReceiptFile(event)">
+        </div>
+        <div class="receipt-preview-box">
+          <video id="camera-video" autoplay playsinline style="display:none; width:100%; border-radius:12px;"></video>
+          <img id="receipt-preview-img" style="display:none; width:100%; border-radius:12px;">
+          <div id="receipt-placeholder" class="empty-desc">カメラを起動するか、写真を選択してください。</div>
+          <div id="scan-overlay" class="scan-overlay">AIで読み取り中...</div>
+        </div>
+        <button type="button" id="capture-btn" class="btn-secondary" style="display:none; margin-bottom:10px;" onclick="captureFromCamera()">撮影＆解析</button>
+        <div id="receipt-err" class="err-msg"></div>
+        <form onsubmit="submitReceiptExpenseForm(event)">
+          <div class="form-group"><label class="form-label">お店の名前</label><input id="rc-title" type="text" required class="form-input"></div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">合計金額（円）</label><input id="rc-amount" type="number" required min="1" class="form-input"></div>
+            <div class="form-group"><label class="form-label">日付</label><input id="rc-date" type="date" required class="form-input" value="${TODAY_YMD}"></div>
+          </div>
+          <button type="submit" class="btn-primary">明細に登録する</button>
+        </form>
+      `);
+    }
+
+    async function startCamera() {
+      try {
+        stopCameraStream();
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        const v = document.getElementById('camera-video');
+        v.srcObject = cameraStream;
+        v.style.display = 'block';
+        document.getElementById('receipt-placeholder').style.display = 'none';
+        document.getElementById('capture-btn').style.display = 'inline-flex';
+      } catch {
+        const err = document.getElementById('receipt-err');
+        err.textContent = 'カメラを起動できませんでした。「写真を選択」をお試しください。';
+        err.classList.add('show');
+      }
+    }
+
+    function captureFromCamera() {
+      const v = document.getElementById('camera-video');
+      if (!v || !v.videoWidth) return;
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      stopCameraStream();
+      v.style.display = 'none';
+      const url = c.toDataURL('image/jpeg', 0.82);
+      const img = document.getElementById('receipt-preview-img');
+      img.src = url; img.style.display = 'block';
+      document.getElementById('capture-btn').style.display = 'none';
+      receiptBase64 = url.split(',')[1] || '';
+      analyzeReceiptWithGemini();
+    }
+
+    function handleReceiptFile(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+          c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const url = c.toDataURL('image/jpeg', 0.82);
+          const preview = document.getElementById('receipt-preview-img');
+          preview.src = url; preview.style.display = 'block';
+          document.getElementById('receipt-placeholder').style.display = 'none';
+          receiptBase64 = url.split(',')[1] || '';
+          analyzeReceiptWithGemini();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function analyzeReceiptWithGemini() {
+      const apiKey = getGeminiApiKey();
+      const err = document.getElementById('receipt-err');
+      if (!apiKey) {
+        err.textContent = '右上の設定からGemini APIキーを入力してください。';
+        err.classList.add('show');
+        return;
+      }
+      const overlay = document.getElementById('scan-overlay');
+      overlay.classList.add('show');
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [
+              { text: 'レシートから storeName, date(YYYY-MM-DD), totalAmount(数値) をJSONのみで返してください。' },
+              { inlineData: { mimeType: 'image/jpeg', data: receiptBase64 } }
+            ]}],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+        const json = await res.json();
+        const parsed = JSON.parse(json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+        if (parsed.storeName) document.getElementById('rc-title').value = parsed.storeName;
+        if (parsed.totalAmount) document.getElementById('rc-amount').value = Math.round(Number(parsed.totalAmount));
+        if (parsed.date) document.getElementById('rc-date').value = parsed.date;
+      } catch {
+        err.textContent = '読み取りに失敗しました。手動で入力してください。';
+        err.classList.add('show');
+      } finally {
+        overlay.classList.remove('show');
+      }
+    }
+
+    function submitReceiptExpenseForm(e) {
+      e.preventDefault();
+      state.data.expenses.push({
+        id: 'rc_' + Date.now(),
+        title: document.getElementById('rc-title').value.trim(),
+        amount: Math.round(Number(document.getElementById('rc-amount').value)),
+        date: document.getElementById('rc-date').value,
+        category: '食費',
+        method: 'クレジットカード',
+        payer: 'A',
+        isPersonal: false,
+        createdAt: Date.now()
+      });
+      saveData(); closeModal(); render();
+      showToast('レシートから追加しました', 'success');
+    }
+
+    function copyLineReport() {
+      const s = calculateMonthSummary(state.currentMonth);
+      const text = `【${formatMonthLabel(state.currentMonth)} ふたり家計簿】共通合計:${formatYen(s.sharedTotal)} / 1人:${formatYen(s.perPerson)}`;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('コピーしました', 'success'); }
+      catch { showToast('コピーに失敗しました', 'error'); }
+      document.body.removeChild(ta);
+    }
+
+    function downloadMonthCsv() {
+      const s = calculateMonthSummary(state.currentMonth);
+      const rows = [['日付', '内容', '金額'], ...s.monthExpenses.map(e => [e.date, e.title, e.amount])];
+      const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `futari_kakeibo_${state.currentMonth}.csv`;
+      a.click();
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = '') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = 'toast'; }, 2400);
+    }
+
+    Object.assign(window, {
+      switchTab, changeMonth, setListFilter, updateSearchQuery,
+      togglePersonal, deleteExpense, toggleFixedMonth, deleteFixedCost,
+      openModal, closeModal, handleBackdropClick,
+      openAddExpenseModal, submitExpenseForm, openAddFixedModal, submitFixedForm,
+      openOverrideFixedModal, submitOverrideFixedForm,
+      openSettingsModal, submitSettingsForm, submitFirebaseConfigForm, clearFirebaseConfig,
+      signInWithGoogle, signOutGoogle,
+      triggerCsvUpload, handleCsvFile, loadSamplePayPayCsv,
+      openReceiptModal, startCamera, captureFromCamera, handleReceiptFile, submitReceiptExpenseForm,
+      copyLineReport, downloadMonthCsv
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+      initFirebase();
+    });
+  </script>
+</body>
+</html>
