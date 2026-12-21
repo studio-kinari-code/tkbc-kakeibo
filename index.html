@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-title" content="ふたり家計簿">
   <meta name="theme-color" content="#0f766e">
   <title>ふたり家計簿</title>
-  <!-- iPhoneホーム画面追加用のアイコン（SVGをData URI化） -->
-  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230f766e'/%3E%3Cstop offset='100%25' stop-color='%23134e4a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Ccircle cx='66' cy='86' r='28' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='114' cy='86' r='28' fill='%23ccfbf1' fill-opacity='0.92'/%3E%3Cpath d='M48 134c6-16 24-24 42-24s36 8 42 24' fill='none' stroke='%23ffffff' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Ccircle cx='24' cy='31' r='10' fill='%23ffffff'/%3E%3Ccircle cx='40' cy='31' r='10' fill='%23ccfbf1'/%3E%3C/svg%3E">
+  <!-- iPhoneホーム画面追加用のアイコン（index.htmlと同階層のPNG） -->
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+  <link rel="icon" type="image/png" sizes="180x180" href="./icon-180.png">
   <style>
     :root {
       --bg: #f4f6f9;
@@ -1731,12 +1731,12 @@
       // ヘッダー行を自動検出（PayPayの日本語/英語表記に対応）
       let headerIdx = -1;
       let headers = [];
-      for (let i = 0; i < Math.min(parsedRows.length, 15); i++) {
+      for (let i = 0; i < Math.min(parsedRows.length, 25); i++) {
         const row = parsedRows[i];
         const joined = row.join(' ');
         if (
           /(取引日|日時|日付|date)/i.test(joined) &&
-          /(出金|支払|決済|金額|amount|取引内容|利用先)/i.test(joined)
+          /(出金|支払|決済|金額|amount|取引内容|利用先|取引先)/i.test(joined)
         ) {
           headerIdx = i;
           headers = row.map(h => h.replace(/^"|"$/g, '').trim());
@@ -1753,10 +1753,10 @@
       };
 
       const dateIdx = headerIdx >= 0 ? findCol([/取引日/, /日時/, /日付/, /date/i]) : 0;
-      const outIdx = headerIdx >= 0 ? findCol([/出金額/, /支払金額/, /決済金額/, /ご利用金額/]) : -1;
-      const inIdx = headerIdx >= 0 ? findCol([/入金額/]) : -1;
+      const outIdx = headerIdx >= 0 ? findCol([/出金額/, /支払金額/, /決済金額/, /ご利用金額/, /^出金/]) : -1;
+      const inIdx = headerIdx >= 0 ? findCol([/入金額/, /^入金/]) : -1;
       const amountIdx = headerIdx >= 0 ? findCol([/金額/, /amount/i]) : 1;
-      const titleIdx = headerIdx >= 0 ? findCol([/取引内容/, /利用先/, /お店/, /内容/, /摘要/, /merchant/i]) : 3;
+      const titleIdx = headerIdx >= 0 ? findCol([/取引内容/, /取引先/, /利用先/, /お店/, /内容/, /摘要/, /merchant/i]) : 3;
       const statusIdx = headerIdx >= 0 ? findCol([/取引種別/, /種別/, /ステータス/, /区分/]) : -1;
 
       const parseAmount = (val) => {
@@ -1781,6 +1781,7 @@
 
       let added = 0;
       let skippedDup = 0;
+      let skippedIncome = 0;
       const startRow = headerIdx >= 0 ? headerIdx + 1 : 1;
       const detectedMonths = new Set();
 
@@ -1790,6 +1791,7 @@
 
         const statusText = statusIdx >= 0 ? (cols[statusIdx] || '') : '';
         if (/(入金|チャージ|受取|ボーナス|ポイント|残高調整|refund)/i.test(statusText)) {
+          skippedIncome++;
           continue;
         }
 
@@ -1797,17 +1799,16 @@
         if (outIdx >= 0) {
           const outVal = parseAmount(cols[outIdx]);
           const inVal = inIdx >= 0 ? parseAmount(cols[inIdx]) : 0;
-          if (outVal > 0) amount = Math.abs(outVal);
-          else if (outVal < 0) amount = Math.abs(outVal);
+          if (outVal !== 0) amount = Math.abs(outVal);
           else if (inVal < 0) amount = Math.abs(inVal);
         } else if (amountIdx >= 0) {
           const rawAmt = parseAmount(cols[amountIdx]);
-          // 「入金額」列が別にある場合、正の入金額はスキップ
-          if (inIdx >= 0 && rawAmt > 0 && !cols[inIdx]) {
-            amount = rawAmt;
-          } else if (rawAmt < 0) {
+          // 入金額列が存在し、そちらに正の金額が入っている行はスキップ
+          const hasDepositInCol = inIdx >= 0 && parseAmount(cols[inIdx]) > 0;
+          if (rawAmt < 0) {
             amount = Math.abs(rawAmt);
-          } else if (inIdx < 0 && rawAmt > 0) {
+          } else if (rawAmt > 0 && !hasDepositInCol) {
+            // 「取引種別」が明示されていないCSVで、入金額列が空なら出金として扱う
             amount = rawAmt;
           }
         }
@@ -1815,8 +1816,14 @@
         if (!amount) continue;
 
         const date = parseDate(dateIdx >= 0 ? cols[dateIdx] : cols[0]);
-        const title = (titleIdx >= 0 ? cols[titleIdx] : '') || cols[2] || 'PayPay支払い';
-        if (/(チャージ|入金|受取)/i.test(title)) continue;
+        let title = (titleIdx >= 0 ? cols[titleIdx] : '') || cols[2] || 'PayPay支払い';
+        if (statusText && !title.includes(statusText) && title === 'PayPay支払い') {
+          title = statusText;
+        }
+        if (/(チャージ|入金|受取)/i.test(title)) {
+          skippedIncome++;
+          continue;
+        }
 
         const dedupeKey = `${date}|${title}|${amount}`;
         if (existingKeys.has(dedupeKey)) {
@@ -1855,7 +1862,9 @@
         showToast(
           skippedDup > 0
             ? `すべて取り込み済みです（重複${skippedDup}件除外）`
-            : '出金明細が見つかりませんでした（CSV形式を確認してください）',
+            : skippedIncome > 0
+              ? `入金・チャージのみでした（${skippedIncome}件除外）`
+              : '出金明細が見つかりませんでした（CSV形式を確認してください）',
           'error'
         );
       }
