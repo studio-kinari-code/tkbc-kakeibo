@@ -1837,9 +1837,14 @@
       const inIdx = headerIdx >= 0 ? findCol([/入金額/, /^入金/]) : -1;
       const amountIdx = headerIdx >= 0 ? findCol([/金額/, /amount/i]) : 1;
       const methodIdx = headerIdx >= 0 ? findCol([/決済方法/, /支払方法/, /支払い方法/]) : -1;
-      const titleIdx = headerIdx >= 0 ? findCol([
-        /利用店名[・／/]?商品名/, /利用店名/, /商品名/, /取引先/, /利用先/, /店舗/, /お店/, /加盟店/, /品目/, /取引内容/, /内容/, /摘要/, /備考/, /merchant/i
-      ]) : 3;
+      const isPaymentMethodHeader = (h) => /(決済方法|支払方法|支払い方法|決済手段|支払手段)/.test(String(h || ''));
+      const titleIdx = headerIdx >= 0
+        ? headers.findIndex((h, idx) =>
+            idx !== methodIdx &&
+            !isPaymentMethodHeader(h) &&
+            /利用店名[・／/]?商品名|利用店名|商品名|取引先|利用先|店舗|お店|加盟店|品目|取引内容|内容|摘要|備考|merchant/i.test(h)
+          )
+        : 3;
       const statusIdx = headerIdx >= 0 ? findCol([/取引種別/, /種別/, /ステータス/, /区分/]) : -1;
 
       const parseAmount = (val) => {
@@ -1910,21 +1915,27 @@
 
         const date = parseDate(dateIdx >= 0 ? cols[dateIdx] : cols[0]);
 
-        // 取引先・商品名・取引内容などの候補列から空でない文字列を順に採用（数値や日付・金額は除外）
+        // 取引先・商品名・取引内容などの候補列から空でない文字列を順に採用（数値や日付・金額・決済方法は除外）
         const isDateOrAmountLike = (s) => {
           const t = String(s || '').trim();
           if (!t) return true;
           if (/^\d{4}[\/\-年]\d{1,2}[\/\-月]\d{1,2}/.test(t)) return true;
           if (/^[¥円,\-\s0-9.]+$/.test(t)) return true;
+          if (/^(paypay\s*(残高|クレジット|マネー|ポイント|あと払い)|残高|クレジット|銀行口座|口座振替|現金|au\s*pay|d払い|メルペイ|line\s*pay)$/i.test(t)) return true;
           return false;
         };
 
         const titleCandidates = [];
-        if (titleIdx >= 0) titleCandidates.push(cols[titleIdx]);
+        if (titleIdx >= 0 && titleIdx !== methodIdx) titleCandidates.push(cols[titleIdx]);
         // よくある追加列（利用店名・商品名・取引内容・備考）をフォールバックとして探索（決済方法列は除外）
         headers.forEach((h, idx) => {
-          if (idx === dateIdx || idx === outIdx || idx === inIdx || idx === amountIdx || idx === methodIdx) return;
+          if (idx === dateIdx || idx === outIdx || idx === inIdx || idx === amountIdx || idx === methodIdx || isPaymentMethodHeader(h)) return;
           if (/利用店名|商品名|取引先|利用先|店舗|お店|加盟店|品目|取引内容|内容|摘要|備考/.test(h)) {
+            titleCandidates.push(cols[idx]);
+          }
+        });
+        [2, 3, 4, 5, 6].forEach((idx) => {
+          if (idx !== dateIdx && idx !== outIdx && idx !== inIdx && idx !== amountIdx && idx !== methodIdx && !isPaymentMethodHeader(headers[idx])) {
             titleCandidates.push(cols[idx]);
           }
         });
