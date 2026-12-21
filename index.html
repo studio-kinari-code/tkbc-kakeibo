@@ -1688,22 +1688,170 @@
     }
 
     function importPayPayCsvText(text) {
-      const lines = text.split(/\r?\n/).filter(l => l.trim());
-      if (lines.length < 2) return showToast('CSVにデータがありません', 'error');
+      const normalized = String(text || '').replace(/^\uFEFF/, '');
+      const rawLines = normalized.split(/\r?\n/).filter(l => l.trim());
+      if (rawLines.length < 2) {
+        return showToast('CSVにデータがありません', 'error');
+      }
+
+      // クォーテーション内のカンマを壊さずに1行を分割
+      function splitCsvLine(line) {
+        const cols = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              cur += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === ',' && !inQuotes) {
+            cols.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      }
+
+      const parsedRows = rawLines.map(splitCsvLine);
+
+      // ヘッダー行を自動検出（PayPayの日本語/英語表記に対応）
+      let headerIdx = -1;
+      let headers = [];
+      for (let i = 0; i < Math.min(parsedRows.length, 15); i++) {
+        const row = parsedRows[i];
+        const joined = row.join(' ');
+        if (
+          /(取引日|日時|日付|date)/i.test(joined) &&
+          /(出金|支払|決済|金額|amount|取引内容|利用先)/i.test(joined)
+        ) {
+          headerIdx = i;
+          headers = row.map(h => h.replace(/^"|"$/g, '').trim());
+          break;
+        }
+      }
+
+      const findCol = (patterns) => {
+        for (const p of patterns) {
+          const idx = headers.findIndex(h => p.test(h));
+          if (idx !== -1) return idx;
+        }
+        return -1;
+      };
+
+      const dateIdx = headerIdx >= 0 ? findCol([/取引日/, /日時/, /日付/, /date/i]) : 0;
+      const outIdx = headerIdx >= 0 ? findCol([/出金額/, /支払金額/, /決済金額/, /ご利用金額/]) : -1;
+      const inIdx = headerIdx >= 0 ? findCol([/入金額/]) : -1;
+      const amountIdx = headerIdx >= 0 ? findCol([/金額/, /amount/i]) : 1;
+      const titleIdx = headerIdx >= 0 ? findCol([/取引内容/, /利用先/, /お店/, /内容/, /摘要/, /merchant/i]) : 3;
+      const statusIdx = headerIdx >= 0 ? findCol([/取引種別/, /種別/, /ステータス/, /区分/]) : -1;
+
+      const parseAmount = (val) => {
+        if (!val) return 0;
+        const cleaned = String(val).replace(/[¥円,\s]/g, '');
+        if (!cleaned || cleaned === '-') return 0;
+        const num = Number(cleaned);
+        return Number.isFinite(num) ? num : 0;
+      };
+
+      const parseDate = (val) => {
+        const m = String(val || '').match(/(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/);
+        if (!m) return TODAY_YMD;
+        return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      };
+
+      const existingKeys = new Set(
+        state.data.expenses
+          .filter(e => e.method === 'PayPay')
+          .map(e => `${e.date}|${e.title}|${e.amount}`)
+      );
+
       let added = 0;
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
-        if (cols.length < 3) continue;
-        const amount = Math.abs(Number((cols[1] || '').replace(/[,¥円\s]/g, '')));
+      let skippedDup = 0;
+      const startRow = headerIdx >= 0 ? headerIdx + 1 : 1;
+      const detectedMonths = new Set();
+
+      for (let i = startRow; i < parsedRows.length; i++) {
+        const cols = parsedRows[i];
+        if (!cols || cols.length < 2) continue;
+
+        const statusText = statusIdx >= 0 ? (cols[statusIdx] || '') : '';
+        if (/(入金|チャージ|受取|ボーナス|ポイント|残高調整|refund)/i.test(statusText)) {
+          continue;
+        }
+
+        let amount = 0;
+        if (outIdx >= 0) {
+          const outVal = parseAmount(cols[outIdx]);
+          const inVal = inIdx >= 0 ? parseAmount(cols[inIdx]) : 0;
+          if (outVal > 0) amount = Math.abs(outVal);
+          else if (outVal < 0) amount = Math.abs(outVal);
+          else if (inVal < 0) amount = Math.abs(inVal);
+        } else if (amountIdx >= 0) {
+          const rawAmt = parseAmount(cols[amountIdx]);
+          // 「入金額」列が別にある場合、正の入金額はスキップ
+          if (inIdx >= 0 && rawAmt > 0 && !cols[inIdx]) {
+            amount = rawAmt;
+          } else if (rawAmt < 0) {
+            amount = Math.abs(rawAmt);
+          } else if (inIdx < 0 && rawAmt > 0) {
+            amount = rawAmt;
+          }
+        }
+
         if (!amount) continue;
-        const title = cols[3] || cols[2] || 'PayPay支払い';
-        const m = (cols[0] || '').match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
-        const date = m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : TODAY_YMD;
-        state.data.expenses.push({ id: 'pp_' + Date.now() + '_' + i, title, amount, date, category: 'その他', method: 'PayPay', payer: 'A', isPersonal: false, createdAt: Date.now() + i });
+
+        const date = parseDate(dateIdx >= 0 ? cols[dateIdx] : cols[0]);
+        const title = (titleIdx >= 0 ? cols[titleIdx] : '') || cols[2] || 'PayPay支払い';
+        if (/(チャージ|入金|受取)/i.test(title)) continue;
+
+        const dedupeKey = `${date}|${title}|${amount}`;
+        if (existingKeys.has(dedupeKey)) {
+          skippedDup++;
+          continue;
+        }
+        existingKeys.add(dedupeKey);
+
+        state.data.expenses.push({
+          id: 'pp_' + Date.now() + '_' + i,
+          title,
+          amount,
+          date,
+          category: 'その他',
+          method: 'PayPay',
+          payer: 'A',
+          isPersonal: false,
+          createdAt: Date.now() + i
+        });
+        detectedMonths.add(date.slice(0, 7));
         added++;
       }
-      saveData(); render();
-      showToast(`PayPay CSV：${added}件追加しました`, 'success');
+
+      if (added > 0) {
+        if (!detectedMonths.has(state.currentMonth)) {
+          const latestMonth = [...detectedMonths].sort().pop();
+          if (latestMonth) state.currentMonth = latestMonth;
+        }
+        saveData();
+        render();
+        showToast(
+          `PayPay CSV：${added}件追加しました${skippedDup ? `（重複${skippedDup}件除外）` : ''}`,
+          'success'
+        );
+      } else {
+        showToast(
+          skippedDup > 0
+            ? `すべて取り込み済みです（重複${skippedDup}件除外）`
+            : '出金明細が見つかりませんでした（CSV形式を確認してください）',
+          'error'
+        );
+      }
     }
 
     function loadSamplePayPayCsv() {
