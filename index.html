@@ -1301,6 +1301,7 @@
             </button>
           </div>
           <button class="tx-del" onclick="deleteExpense('${exp.id}')" title="削除">🗑</button>
+          <button class="tx-del" onclick="openEditExpenseModal('${exp.id}')" title="編集" aria-label="編集">⋮</button>
         </div>
       `;
     }
@@ -1443,6 +1444,79 @@
       state.data.expenses = state.data.expenses.filter(e => e.id !== id);
       saveData(); render();
       showToast('明細を削除しました');
+    }
+
+    function openEditExpenseModal(id) {
+      const exp = state.data.expenses.find(e => e.id === id);
+      if (!exp) return;
+      openModal(`
+        <div class="modal-header"><h3 class="modal-title">支出を編集</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <form onsubmit="submitEditExpenseForm(event, '${id}')">
+          <div class="form-group"><label class="form-label">お店の名前・内容</label><input id="edit-exp-title" type="text" required class="form-input" value="${escapeHtml(exp.title || '')}"></div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">金額（円）</label><input id="edit-exp-amount" type="number" required min="1" class="form-input" value="${escapeHtml(exp.amount || '')}"></div>
+            <div class="form-group"><label class="form-label">日付</label><input id="edit-exp-date" type="date" required class="form-input" value="${escapeHtml(exp.date || TODAY_YMD)}"></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">カテゴリ</label>
+              <select id="edit-exp-category" class="form-select">
+                ${CATEGORIES.map(c => `<option value="${c.id}" ${exp.category === c.id ? 'selected' : ''}>${c.icon} ${c.id}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">支払い方法</label>
+              <select id="edit-exp-method" class="form-select">
+                ${METHODS.map(m => `<option value="${m}" ${exp.method === m ? 'selected' : ''}>${m}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">立替えた人</label>
+              <select id="edit-exp-payer" class="form-select">
+                <option value="A" ${exp.payer === 'A' ? 'selected' : ''}>${escapeHtml(state.data.partners.A)}</option>
+                <option value="B" ${exp.payer === 'B' ? 'selected' : ''}>${escapeHtml(state.data.partners.B)}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">割り勘区分</label>
+              <select id="edit-exp-personal" class="form-select">
+                <option value="0" ${!exp.isPersonal ? 'selected' : ''}>共通（2人で割る）</option>
+                <option value="1" ${exp.isPersonal ? 'selected' : ''}>個人（除外）</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary">変更を保存する</button>
+        </form>
+      `);
+    }
+
+    function submitEditExpenseForm(e, id) {
+      e.preventDefault();
+      const idx = state.data.expenses.findIndex(item => item.id === id);
+      if (idx === -1) return;
+      const title = document.getElementById('edit-exp-title').value.trim();
+      const amount = Math.round(Number(document.getElementById('edit-exp-amount').value));
+      const date = document.getElementById('edit-exp-date').value;
+      if (!title || !amount) return;
+
+      state.data.expenses[idx] = {
+        ...state.data.expenses[idx],
+        title,
+        amount,
+        date,
+        category: document.getElementById('edit-exp-category').value,
+        method: document.getElementById('edit-exp-method').value,
+        payer: document.getElementById('edit-exp-payer').value,
+        isPersonal: document.getElementById('edit-exp-personal').value === '1',
+        updatedAt: Date.now()
+      };
+      if (date && date.length >= 7) state.currentMonth = date.slice(0, 7);
+      saveData();
+      closeModal();
+      render();
+      showToast('明細を更新しました', 'success');
     }
 
     function toggleFixedMonth(fixedId) {
@@ -1762,7 +1836,9 @@
       const outIdx = headerIdx >= 0 ? findCol([/出金額/, /支払金額/, /決済金額/, /ご利用金額/, /^出金/, /支払い.*額/]) : -1;
       const inIdx = headerIdx >= 0 ? findCol([/入金額/, /^入金/]) : -1;
       const amountIdx = headerIdx >= 0 ? findCol([/金額/, /amount/i]) : 1;
-      const titleIdx = headerIdx >= 0 ? findCol([/取引内容/, /取引先/, /利用先/, /お店/, /内容/, /摘要/, /merchant/i]) : 3;
+      const titleIdx = headerIdx >= 0 ? findCol([
+        /取引先/, /利用先/, /店舗/, /お店/, /加盟店/, /商品名/, /品目/, /取引内容/, /内容/, /摘要/, /備考/, /merchant/i
+      ]) : 3;
       const statusIdx = headerIdx >= 0 ? findCol([/取引種別/, /種別/, /ステータス/, /区分/]) : -1;
 
       const parseAmount = (val) => {
@@ -1832,9 +1908,37 @@
         if (!amount) continue;
 
         const date = parseDate(dateIdx >= 0 ? cols[dateIdx] : cols[0]);
-        let title = (titleIdx >= 0 ? cols[titleIdx] : '') || cols[2] || 'PayPay支払い';
-        if (statusText && !title.includes(statusText) && title === 'PayPay支払い') {
-          title = statusText;
+
+        // 取引先・商品名・取引内容などの候補列から空でない文字列を順に採用（数値や日付・金額は除外）
+        const isDateOrAmountLike = (s) => {
+          const t = String(s || '').trim();
+          if (!t) return true;
+          if (/^\d{4}[\/\-年]\d{1,2}[\/\-月]\d{1,2}/.test(t)) return true;
+          if (/^[¥円,\-\s0-9.]+$/.test(t)) return true;
+          return false;
+        };
+
+        const titleCandidates = [];
+        if (titleIdx >= 0) titleCandidates.push(cols[titleIdx]);
+        // よくある追加列（取引内容・利用先・備考・種別）もフォールバックとして探索
+        headers.forEach((h, idx) => {
+          if (idx === dateIdx || idx === outIdx || idx === inIdx || idx === amountIdx) return;
+          if (/取引先|利用先|店舗|お店|加盟店|商品名|品目|取引内容|内容|摘要|備考|種別/.test(h)) {
+            titleCandidates.push(cols[idx]);
+          }
+        });
+        titleCandidates.push(cols[2], cols[3], cols[4]);
+
+        let title = '';
+        for (const cand of titleCandidates) {
+          const cleaned = String(cand || '').replace(/^"|"$/g, '').trim();
+          if (!isDateOrAmountLike(cleaned)) {
+            title = cleaned;
+            break;
+          }
+        }
+        if (!title) {
+          title = statusText || 'PayPay支払い';
         }
         if (/(チャージ|入金|受取)/i.test(title)) {
           skippedIncome++;
@@ -2074,7 +2178,7 @@
 
     Object.assign(window, {
       switchTab, changeMonth, setListFilter, updateSearchQuery,
-      togglePersonal, deleteExpense, toggleFixedMonth, deleteFixedCost,
+      togglePersonal, deleteExpense, openEditExpenseModal, submitEditExpenseForm, toggleFixedMonth, deleteFixedCost,
       openModal, closeModal, handleBackdropClick,
       openAddExpenseModal, submitExpenseForm, openAddFixedModal, submitFixedForm,
       openOverrideFixedModal, submitOverrideFixedForm,
