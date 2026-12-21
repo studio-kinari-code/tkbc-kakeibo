@@ -1838,10 +1838,12 @@
       const amountIdx = headerIdx >= 0 ? findCol([/金額/, /amount/i]) : 1;
       const methodIdx = headerIdx >= 0 ? findCol([/決済方法/, /支払方法/, /支払い方法/]) : -1;
       const isPaymentMethodHeader = (h) => /(決済方法|支払方法|支払い方法|決済手段|支払手段)/.test(String(h || ''));
+      const isUserHeader = (h) => /^利用者$|(利用|決済|取引)者(名|ID)?$/.test(String(h || '').trim());
       const titleIdx = headerIdx >= 0
         ? headers.findIndex((h, idx) =>
             idx !== methodIdx &&
             !isPaymentMethodHeader(h) &&
+            !isUserHeader(h) &&
             /利用店名[・／/]?商品名|利用店名|商品名|取引先|利用先|店舗|お店|加盟店|品目|取引内容|内容|摘要|備考|merchant/i.test(h)
           )
         : 3;
@@ -1926,16 +1928,16 @@
         };
 
         const titleCandidates = [];
-        if (titleIdx >= 0 && titleIdx !== methodIdx) titleCandidates.push(cols[titleIdx]);
-        // よくある追加列（利用店名・商品名・取引内容・備考）をフォールバックとして探索（決済方法列は除外）
+        if (titleIdx >= 0 && titleIdx !== methodIdx && !isUserHeader(headers[titleIdx])) titleCandidates.push(cols[titleIdx]);
+        // よくある追加列（利用店名・商品名・取引内容・備考）をフォールバックとして探索（決済方法列・利用者列は除外）
         headers.forEach((h, idx) => {
-          if (idx === dateIdx || idx === outIdx || idx === inIdx || idx === amountIdx || idx === methodIdx || isPaymentMethodHeader(h)) return;
+          if (idx === dateIdx || idx === outIdx || idx === inIdx || idx === amountIdx || idx === methodIdx || isPaymentMethodHeader(h) || isUserHeader(h)) return;
           if (/利用店名|商品名|取引先|利用先|店舗|お店|加盟店|品目|取引内容|内容|摘要|備考/.test(h)) {
             titleCandidates.push(cols[idx]);
           }
         });
         [2, 3, 4, 5, 6].forEach((idx) => {
-          if (idx !== dateIdx && idx !== outIdx && idx !== inIdx && idx !== amountIdx && idx !== methodIdx && !isPaymentMethodHeader(headers[idx])) {
+          if (idx !== dateIdx && idx !== outIdx && idx !== inIdx && idx !== amountIdx && idx !== methodIdx && !isPaymentMethodHeader(headers[idx]) && !isUserHeader(headers[idx])) {
             titleCandidates.push(cols[idx]);
           }
         });
